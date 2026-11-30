@@ -1,0 +1,31 @@
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <title>OrbitLang</title>
+
+  <circle
+    cx="256"
+    cy="256"
+    r="145"
+    fill="none"
+    stroke="#26364A"
+    stroke-width="38"
+  />
+
+  <ellipse
+    cx="256"
+    cy="256"
+    rx="220"
+    ry="105"
+    transform="rotate(-35 256 256)"
+    fill="none"
+    stroke="#D99A45"
+    stroke-width="17"
+  />
+
+  <circle
+    cx="432"
+    cy="143"
+    r="16"
+    fill="#D99A45"
+  />
+</svg>

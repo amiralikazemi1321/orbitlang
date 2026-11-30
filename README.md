@@ -1,3 +1,6 @@
+<p align="center">
+  <img src="assets/orbitlang.svg" width="160" alt="OrbitLang">
+</p>
 # OrbitLang 🪐
 
 OrbitLang is a small interpreted programming language implemented in Python.
