@@ -1,4 +1,3 @@
-
 from dataclasses import dataclass
 
 
@@ -33,6 +32,7 @@ KEYWORDS = {
     "number": "NUMBER_TYPE",
     "string": "STRING_TYPE",
     "boolean": "BOOLEAN_TYPE",
+    "use": "USE",
 }
 
 
@@ -240,6 +240,7 @@ class Lexer:
             ",": "COMMA",
             "{": "LBRACE",
             "}": "RBRACE",
+            ".": "DOT",
         }
 
         while i < len(line):

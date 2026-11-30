@@ -1,4 +1,5 @@
-
+from pathlib import Path
+import time
 from orbit.ast import (
     Number,
     String,
@@ -25,6 +26,8 @@ from orbit.ast import (
     Index,
     IndexAssign,
     Dictionary,
+    Use,
+    MemberAccess,
 )
 from orbit.parser import parse_program
 
@@ -79,6 +82,7 @@ class Interpreter:
     def __init__(self):
         self.variables = {}
         self.functions = {}
+        self.modules = {}
 
     # =========================================================
     # Program
@@ -103,6 +107,10 @@ class Interpreter:
     # =========================================================
 
     def execute(self, statement):
+        if isinstance(statement, Use):
+            self.load_module(statement.name)
+            return
+
         if isinstance(statement, Assign):
             value = self.evaluate(statement.value)
             self.variables[statement.name] = value
@@ -284,12 +292,30 @@ class Interpreter:
             return expression.value
 
         if isinstance(expression, Variable):
-            if expression.name not in self.variables:
+            if expression.name in self.variables:
+                return self.variables[expression.name]
+
+            if expression.name in self.modules:
+                return self.modules[expression.name]
+
+            raise InterpreterError(
+                f"Undefined variable: {expression.name}"
+            )
+
+        if isinstance(expression, MemberAccess):
+            module = self.evaluate(expression.object)
+
+            if not isinstance(module, dict):
                 raise InterpreterError(
-                    f"Undefined variable: {expression.name}"
+                    "Member access requires a module."
                 )
 
-            return self.variables[expression.name]
+            if expression.name not in module["functions"]:
+                raise InterpreterError(
+                    f"Module member '{expression.name}' not found."
+                )
+
+            return module["functions"][expression.name]
 
         if isinstance(expression, ListLiteral):
             return [
@@ -383,13 +409,72 @@ class Interpreter:
     # Function calls
     # =========================================================
 
+    def call_user_function(self, function, arguments):
+        old_variables = self.variables
+        self.variables = old_variables.copy()
+
+        for parameter, argument in zip(function.parameters, arguments):
+            self.variables[parameter] = argument
+
+        try:
+            self.run_block(function.body)
+        except ReturnSignal as signal:
+            return signal.value
+        finally:
+            self.variables = old_variables
+
+        return None
+
     def evaluate_call(self, expression):
-        if expression.name in self.functions:
-            function = self.functions[expression.name]
+        callee = expression.callee
+
+        # -----------------------------------------------------
+        # Normal function calls: function(...)
+        # -----------------------------------------------------
+
+        if isinstance(callee, Variable):
+            name = callee.name
+
+            if name in self.functions:
+                function = self.functions[name]
+
+                if len(expression.arguments) != len(function.parameters):
+                    raise InterpreterError(
+                        f"Function '{name}' expects "
+                        f"{len(function.parameters)} arguments."
+                    )
+
+                arguments = [
+                    self.evaluate(argument)
+                    for argument in expression.arguments
+                ]
+
+                return self.call_user_function(function, arguments)
+
+        # -----------------------------------------------------
+        # Module function calls: module.function(...)
+        # -----------------------------------------------------
+
+        elif isinstance(callee, MemberAccess):
+            module = self.evaluate(callee.object)
+
+            if not isinstance(module, dict) or "functions" not in module:
+                raise InterpreterError(
+                    "Member access requires a module."
+                )
+
+            name = callee.name
+
+            if name not in module["functions"]:
+                raise InterpreterError(
+                    f"Module member '{name}' not found."
+                )
+
+            function = module["functions"][name]
 
             if len(expression.arguments) != len(function.parameters):
                 raise InterpreterError(
-                    f"Function '{expression.name}' expects "
+                    f"Function '{name}' expects "
                     f"{len(function.parameters)} arguments."
                 )
 
@@ -398,23 +483,14 @@ class Interpreter:
                 for argument in expression.arguments
             ]
 
-            old_variables = self.variables
-            self.variables = old_variables.copy()
-
-            for parameter, argument in zip(
-                function.parameters,
+            module_interpreter = module["interpreter"]
+            return module_interpreter.call_user_function(
+                function,
                 arguments,
-            ):
-                self.variables[parameter] = argument
+            )
 
-            try:
-                self.run_block(function.body)
-            except ReturnSignal as signal:
-                return signal.value
-            finally:
-                self.variables = old_variables
-
-            return None
+        else:
+            raise InterpreterError("Invalid function call.")
 
         arguments = [
             self.evaluate(argument)
@@ -422,10 +498,22 @@ class Interpreter:
         ]
 
         # -----------------------------------------------------
+        # time_ns()
+        # -----------------------------------------------------
+
+        if name == "time_ns":
+            if len(arguments) != 0:
+                raise InterpreterError(
+                    "time_ns() expects no arguments."
+                )
+
+            return time.time_ns()
+
+        # -----------------------------------------------------
         # range()
         # -----------------------------------------------------
 
-        if expression.name == "range":
+        if name == "range":
             if not all(
                 isinstance(value, int)
                 and not isinstance(value, bool)
@@ -456,7 +544,7 @@ class Interpreter:
         # int()
         # -----------------------------------------------------
 
-        if expression.name == "int":
+        if name == "int":
             if len(arguments) != 1:
                 raise InterpreterError(
                     "int() expects 1 argument."
@@ -473,7 +561,7 @@ class Interpreter:
         # len()
         # -----------------------------------------------------
 
-        if expression.name == "len":
+        if name == "len":
             if len(arguments) != 1:
                 raise InterpreterError(
                     "len() expects 1 argument."
@@ -492,7 +580,7 @@ class Interpreter:
         # keys()
         # -----------------------------------------------------
 
-        if expression.name == "keys":
+        if name == "keys":
             if len(arguments) != 1:
                 raise InterpreterError(
                     "keys() expects 1 argument."
@@ -511,7 +599,7 @@ class Interpreter:
         # values()
         # -----------------------------------------------------
 
-        if expression.name == "values":
+        if name == "values":
             if len(arguments) != 1:
                 raise InterpreterError(
                     "values() expects 1 argument."
@@ -530,7 +618,7 @@ class Interpreter:
         # remove()
         # -----------------------------------------------------
 
-        if expression.name == "remove":
+        if name == "remove":
             if len(arguments) != 2:
                 raise InterpreterError(
                     "remove() expects 2 arguments."
@@ -558,7 +646,7 @@ class Interpreter:
         # clear()
         # -----------------------------------------------------
 
-        if expression.name == "clear":
+        if name == "clear":
             if len(arguments) != 1:
                 raise InterpreterError(
                     "clear() expects 1 argument."
@@ -578,7 +666,7 @@ class Interpreter:
         # merge()
         # -----------------------------------------------------
 
-        if expression.name == "merge":
+        if name == "merge":
             if len(arguments) != 2:
                 raise InterpreterError(
                     "merge() expects 2 arguments."
@@ -597,7 +685,7 @@ class Interpreter:
             return result
 
         raise InterpreterError(
-            f"Unknown function: {expression.name}"
+            f"Unknown function: {name}"
         )
 
     # =========================================================
@@ -714,6 +802,34 @@ class Interpreter:
 
     def is_truthy(self, value):
         return bool(value)
+
+    def load_module(self, name):
+        if name in self.modules:
+            return self.modules[name]
+
+        module_path = (
+            Path(__file__).parent
+            / "modules"
+            / f"{name}.orbit"
+        )
+
+        if not module_path.is_file():
+            raise InterpreterError(
+                f"Module '{name}' not found."
+            )
+
+        module_interpreter = Interpreter()
+        module_interpreter.run_file(module_path)
+
+        module = {
+            "interpreter": module_interpreter,
+            "variables": module_interpreter.variables,
+            "functions": module_interpreter.functions,
+        }
+
+        self.modules[name] = module
+
+        return module
 
     # =========================================================
     # File execution

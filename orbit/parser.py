@@ -1,4 +1,3 @@
-
 from orbit.ast import (
     Number,
     String,
@@ -25,6 +24,8 @@ from orbit.ast import (
     Index,
     IndexAssign,
     Dictionary,
+    Use,
+    MemberAccess,
 )
 
 
@@ -137,6 +138,9 @@ class Parser:
         if token.type == "SHOW":
             return self.parse_show()
 
+        if token.type == "USE":
+            return self.parse_use()
+
         if token.type == "IF":
             return self.parse_if()
 
@@ -177,11 +181,14 @@ class Parser:
             return self.parse_function()
 
         if self.check("IDENTIFIER"):
-            if self.peek().type == "LPAREN":
-                expression = self.parse_expression()
+            start_position = self.position
+            expression = self.parse_expression()
+
+            if isinstance(expression, Call):
                 self.match("NEWLINE")
                 return expression
 
+            self.position = start_position
             return self.parse_assignment()
 
         raise ParserError(
@@ -284,6 +291,17 @@ class Parser:
         self.match("NEWLINE")
 
         return Show(value)
+
+    # =========================================================
+    # Use
+    # =========================================================
+
+    def parse_use(self):
+        self.expect("USE")
+
+        name = self.expect("IDENTIFIER").value
+
+        return Use(name)
 
     # =========================================================
     # If / Elif / Else
@@ -633,11 +651,33 @@ class Parser:
     def parse_postfix(self):
         expression = self.parse_primary()
 
-        while self.match("LBRACKET"):
-            index = self.parse_expression()
-            self.expect("RBRACKET")
+        while True:
+            if self.match("LBRACKET"):
+                index = self.parse_expression()
+                self.expect("RBRACKET")
 
-            expression = Index(expression, index)
+                expression = Index(expression, index)
+
+            elif self.match("DOT"):
+                name = self.expect("IDENTIFIER").value
+
+                expression = MemberAccess(expression, name)
+
+            elif self.match("LPAREN"):
+                arguments = []
+
+                if not self.check("RPAREN"):
+                    arguments.append(self.parse_expression())
+
+                    while self.match("COMMA"):
+                        arguments.append(self.parse_expression())
+
+                self.expect("RPAREN")
+
+                expression = Call(expression, arguments)
+
+            else:
+                break
 
         return expression
 
@@ -708,20 +748,6 @@ class Parser:
 
         if token.type == "IDENTIFIER":
             name = self.advance().value
-
-            if self.match("LPAREN"):
-                arguments = []
-
-                if not self.check("RPAREN"):
-                    arguments.append(self.parse_expression())
-
-                    while self.match("COMMA"):
-                        arguments.append(self.parse_expression())
-
-                self.expect("RPAREN")
-
-                return Call(name, arguments)
-
             return Variable(name)
 
         if token.type == "LPAREN":

@@ -1,0 +1,4 @@
+use random
+show 123
+state = random.next_random(123456)
+show state

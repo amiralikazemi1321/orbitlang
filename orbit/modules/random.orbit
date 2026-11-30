@@ -1,0 +1,86 @@
+# OrbitLang pseudo-random number module.
+# This module uses a 32-bit Linear Congruential Generator (LCG).
+# Call seed(value) when you want a reproducible sequence.
+
+state = [time_ns() % 4294967296]
+
+func seed(value):
+    state[0] = int(value) % 4294967296
+
+func _next_uint32():
+    state[0] = (1664525 * state[0] + 1013904223) % 4294967296
+    return state[0]
+
+func random():
+    return _next_uint32() / 4294967296
+
+func randint(a, b):
+    return a + int(random() * (b - a + 1))
+
+func randrange(start, stop):
+    return start + int(random() * (stop - start))
+
+func uniform(a, b):
+    return a + random() * (b - a)
+
+func choice(items):
+    index = randint(0, len(items) - 1)
+    return items[index]
+
+func shuffle(items):
+    i = len(items) - 1
+
+    while i > 0:
+        j = randint(0, i)
+        temporary = items[i]
+        items[i] = items[j]
+        items[j] = temporary
+        i = i - 1
+
+func choices(items, count):
+    result = []
+    i = 0
+
+    while i < count:
+        result = result + [choice(items)]
+        i = i + 1
+
+    return result
+
+func sample(items, count):
+    copied_items = []
+    i = 0
+
+    while i < len(items):
+        copied_items = copied_items + [items[i]]
+        i = i + 1
+
+    shuffle(copied_items)
+
+    result = []
+    i = 0
+
+    while i < count and i < len(copied_items):
+        result = result + [copied_items[i]]
+        i = i + 1
+
+    return result
+
+func getrandbits(count):
+    result = 0
+    multiplier = 1
+    i = 0
+
+    while i < count:
+        bit = int(random() * 2)
+        result = result + bit * multiplier
+        multiplier = multiplier * 2
+        i = i + 1
+
+    return result
+
+func getstate():
+    return state[0]
+
+func setstate(value):
+    seed(value)

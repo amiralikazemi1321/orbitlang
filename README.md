@@ -2,7 +2,7 @@
 
 OrbitLang is a small interpreted programming language implemented in Python.
 
-It uses a Python-inspired syntax while keeping the language itself small and understandable. OrbitLang includes its own lexer, parser, Abstract Syntax Tree (AST), tree-walk interpreter, command-line interface, interactive REPL, and graphical installer.
+It uses a Python-inspired syntax while keeping the language itself small and understandable. OrbitLang includes its own lexer, parser, Abstract Syntax Tree (AST), tree-walk interpreter, module system, command-line interface, interactive REPL, and graphical installer.
 
 > **Simple syntax. Small language. Built from scratch.**
 
@@ -39,6 +39,9 @@ It uses a Python-inspired syntax while keeping the language itself small and und
 - List indexing and assignment
 - Dictionary key access and assignment
 - Dictionary operations
+- Module imports with `use`
+- Module member access with dot notation
+- Standard library modules
 - Indentation-based blocks
 - Comments
 
@@ -48,6 +51,7 @@ It uses a Python-inspired syntax while keeping the language itself small and und
 - Custom parser
 - Abstract Syntax Tree (AST)
 - Tree-walk interpreter
+- Module loading and execution
 - Command-line interface
 - Interactive REPL
 - Graphical installer built with Tkinter
@@ -736,6 +740,84 @@ show "Python" in message
 
 ---
 
+## Modules
+
+OrbitLang supports importing modules using the `use` keyword.
+
+Modules allow programs to organize and reuse code across multiple files.
+
+### Importing Modules
+
+Use `use` followed by the module name:
+
+```orbit
+use random
+```
+
+After importing a module, its functions can be accessed using dot notation:
+
+```orbit
+use random
+
+number = random.randint(1, 10)
+
+show number
+```
+
+### Module Member Access
+
+Module members are accessed using the dot operator (`.`).
+
+For example:
+
+```orbit
+use random
+
+show random.randint(1, 100)
+show random.random()
+```
+
+This allows functions inside a module to be called without placing them directly in the global namespace.
+
+### The `random` Module
+
+OrbitLang includes a `random` module for pseudorandom number generation.
+
+Available functions include:
+
+| Function | Description |
+|---|---|
+| `random()` | Returns a pseudorandom floating-point number |
+| `randint(a, b)` | Returns a random integer between `a` and `b` |
+| `randrange(a, b)` | Returns a random integer from the specified range |
+| `uniform(a, b)` | Returns a random floating-point number between `a` and `b` |
+| `choice(items)` | Selects a random element from a list |
+| `shuffle(items)` | Shuffles a list |
+| `choices(items, k)` | Selects multiple random elements |
+| `sample(items, k)` | Selects unique random elements |
+| `getrandbits(k)` | Returns an integer containing `k` pseudorandom bits |
+| `seed(value)` | Initializes the pseudorandom generator |
+
+Example:
+
+```orbit
+use random
+
+random.seed(12345)
+
+show random.randint(1, 10)
+show random.random()
+
+numbers = [1, 2, 3, 4, 5]
+
+show random.choice(numbers)
+show random.shuffle(numbers)
+```
+
+The `random` module uses pseudorandom number generation and is not intended for cryptographic applications.
+
+---
+
 ## Built-in Functions
 
 OrbitLang includes several built-in functions:
@@ -854,6 +936,8 @@ The AST represents the structure of a program using Python objects such as:
 - `FunctionDef`
 - `Return`
 - `Call`
+- `MemberAccess`
+- `Use`
 - `ListLiteral`
 - `Index`
 - `IndexAssign`
@@ -864,6 +948,8 @@ The AST represents the structure of a program using Python objects such as:
 The interpreter walks the AST and executes the program directly.
 
 OrbitLang currently uses a tree-walk interpreter rather than compiling programs to machine code or another intermediate language.
+
+The interpreter also handles module loading and execution.
 
 ---
 
@@ -881,7 +967,9 @@ orbitlang/
 │   ├── cli.py
 │   ├── interpreter.py
 │   ├── lexer.py
-│   └── parser.py
+│   ├── parser.py
+│   └── modules/
+│       └── random.orbit
 ├── tests/
 │   ├── test_basic.orbit
 │   ├── test_bool.orbit
@@ -895,9 +983,11 @@ orbitlang/
 │   ├── test_index_assignment.orbit
 │   ├── test_input.orbit
 │   ├── test_list.orbit
+│   ├── test_random.orbit
 │   ├── test_repeat.orbit
 │   ├── test_return.orbit
 │   └── test_while.orbit
+|   └── test_use.orbit
 ├── LICENSE
 ├── main.py
 ├── pyproject.toml
@@ -953,9 +1043,11 @@ tests/
 ├── test_index_assignment.orbit
 ├── test_input.orbit
 ├── test_list.orbit
+├── test_random.orbit
 ├── test_repeat.orbit
 ├── test_return.orbit
 └── test_while.orbit
+└── test_use.orbit
 ```
 
 The tests currently cover:
@@ -977,6 +1069,9 @@ The tests currently cover:
 - Lists
 - Index assignment
 - Dictionaries
+- Module imports
+- Module member access
+- Pseudorandom number generation
 
 The test programs are regular OrbitLang source files, so they exercise the same lexer, parser, interpreter, and CLI used by normal programs.
 
@@ -986,8 +1081,8 @@ The test programs are regular OrbitLang source files, so they exercise the same 
 
 Planned features and improvements include:
 
-- Imports and modules
 - Expanded standard library
+- More built-in modules
 - More comprehensive testing
 - Multiline REPL support
 - Better error diagnostics

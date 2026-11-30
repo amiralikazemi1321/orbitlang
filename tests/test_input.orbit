@@ -1,2 +1,5 @@
 name = input("Name: ")
 show name
+
+num = int(input('enter number: '))
+show num

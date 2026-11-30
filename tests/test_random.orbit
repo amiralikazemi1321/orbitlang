@@ -1,0 +1,20 @@
+use random
+
+# A fixed seed makes this test reproducible.
+random.seed(12345)
+
+show random.randint(1, 100)
+show random.randrange(10, 20)
+show random.random()
+show random.uniform(1, 10)
+
+items = [1, 2, 3, 4, 5]
+show random.choice(items)
+
+random.shuffle(items)
+show items
+
+show random.choices(items, 3)
+show random.sample(items, 3)
+
+show random.getstate()

@@ -19,7 +19,7 @@ class Boolean:
 @dataclass
 class Variable:
     name: str
-    
+
 @dataclass
 class Dictionary:
     pairs: list
@@ -105,7 +105,7 @@ class TypeOf:
 
 @dataclass
 class Call:
-    name: str
+    callee: object
     arguments: list
 
 @dataclass
@@ -128,3 +128,12 @@ class IndexAssign:
     collection: object
     index: object
     value: object
+
+@dataclass
+class Use:
+    name: str
+
+@dataclass
+class MemberAccess:
+    object: object
+    name: str
