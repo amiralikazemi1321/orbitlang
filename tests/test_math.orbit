@@ -1,0 +1,13 @@
+use math
+
+show(math.pi)
+show(math.sqrt(25))
+show(math.factorial(5))
+show(math.gcd(48, 18))
+show(math.lcm(12, 18))
+
+show(math.sin(math.radians(30)))
+show(math.cos(math.radians(60)))
+show(math.log(math.e))
+show(math.log10(100))
+show(math.exp(1))

@@ -1,3 +1,4 @@
+
 from dataclasses import dataclass
 
 
@@ -52,10 +53,7 @@ class Lexer:
         self.line = 1
         self.column = 1
 
-        # Indentation levels.
         self.indent_stack = [0]
-
-        # Dictionary brace nesting depth.
         self.brace_depth = 0
 
     # =========================================================
@@ -79,7 +77,6 @@ class Lexer:
             indentation = self._get_indentation(line)
             leading = len(line) - len(line.lstrip(" \t"))
 
-            # Ignore indentation inside dictionary literals.
             if self.brace_depth == 0:
                 self._handle_indentation(indentation)
 
@@ -101,7 +98,6 @@ class Lexer:
                 1,
             )
 
-        # Close remaining indentation blocks.
         while len(self.indent_stack) > 1:
             self.indent_stack.pop()
 
@@ -147,7 +143,6 @@ class Lexer:
     def _handle_indentation(self, indentation):
         current = self.indent_stack[-1]
 
-        # Increased indentation.
         if indentation > current:
             self.indent_stack.append(indentation)
 
@@ -162,7 +157,6 @@ class Lexer:
 
             return
 
-        # Decreased indentation.
         if indentation < current:
             while (
                 len(self.indent_stack) > 1
@@ -225,6 +219,73 @@ class Lexer:
         return "".join(result)
 
     # =========================================================
+    # Number reader
+    # =========================================================
+
+    def _read_number(self, line, start):
+        i = start
+
+        while i < len(line) and line[i].isdigit():
+            i += 1
+
+        is_float = False
+
+        # Decimal part.
+        # A dot is part of a number only when followed by a digit.
+        if (
+            i + 1 < len(line)
+            and line[i] == "."
+            and line[i + 1].isdigit()
+        ):
+            is_float = True
+            i += 1
+
+            while i < len(line) and line[i].isdigit():
+                i += 1
+
+        # Scientific notation: 1e3, 2.5e-4
+        if i < len(line) and line[i] in ("e", "E"):
+            exponent_start = i
+            j = i + 1
+
+            if j < len(line) and line[j] in ("+", "-"):
+                j += 1
+
+            digit_start = j
+
+            while j < len(line) and line[j].isdigit():
+                j += 1
+
+            if j > digit_start:
+                is_float = True
+                i = j
+
+            else:
+                i = exponent_start
+
+        text = line[start:i]
+
+        try:
+            value = float(text) if is_float else int(text)
+        except ValueError:
+            raise LexerError(
+                f"Invalid number: {text}",
+                self.line,
+                start + 1,
+            ) from None
+
+        self.tokens.append(
+            Token(
+                "NUMBER",
+                value,
+                self.line,
+                start + 1,
+            )
+        )
+
+        return i
+
+    # =========================================================
     # Line tokenizer
     # =========================================================
 
@@ -246,46 +307,21 @@ class Lexer:
         while i < len(line):
             char = line[i]
 
-            # Whitespace
             if char.isspace():
                 i += 1
                 continue
 
-            # -------------------------------------------------
             # Numbers
-            # -------------------------------------------------
-
             if char.isdigit():
-                start = i
-
-                while i < len(line) and line[i].isdigit():
-                    i += 1
-
-                value = int(line[start:i])
-
-                self.tokens.append(
-                    Token(
-                        "NUMBER",
-                        value,
-                        self.line,
-                        start + 1,
-                    )
-                )
-
+                i = self._read_number(line, i)
                 continue
 
-            # -------------------------------------------------
             # Strings
-            # -------------------------------------------------
-
             if char in ("'", '"'):
                 i = self._read_string(line, i)
                 continue
 
-            # -------------------------------------------------
             # Identifiers / keywords
-            # -------------------------------------------------
-
             if char.isalpha() or char == "_":
                 start = i
 
@@ -315,10 +351,7 @@ class Lexer:
 
                 continue
 
-            # -------------------------------------------------
             # Two-character operators
-            # -------------------------------------------------
-
             if i + 1 < len(line):
                 operator = line[i:i + 2]
 
@@ -340,10 +373,7 @@ class Lexer:
                     i += 2
                     continue
 
-            # -------------------------------------------------
             # One-character operators
-            # -------------------------------------------------
-
             if char in {
                 "=",
                 "+",
@@ -366,10 +396,7 @@ class Lexer:
                 i += 1
                 continue
 
-            # -------------------------------------------------
             # Punctuation
-            # -------------------------------------------------
-
             if char in punctuation:
                 self.tokens.append(
                     Token(
@@ -395,10 +422,6 @@ class Lexer:
 
                 i += 1
                 continue
-
-            # -------------------------------------------------
-            # Unknown character
-            # -------------------------------------------------
 
             raise LexerError(
                 f"Unexpected character {char!r}",
@@ -428,7 +451,6 @@ class Lexer:
         while i < len(line):
             char = line[i]
 
-            # Closing quote
             if char == quote:
                 self.tokens.append(
                     Token(
@@ -441,7 +463,6 @@ class Lexer:
 
                 return i + 1
 
-            # Escape sequence
             if char == "\\":
                 i += 1
 
@@ -472,3 +493,11 @@ class Lexer:
             self.line,
             start + 1,
         )
+
+
+# =============================================================
+# Public API
+# =============================================================
+
+def tokenize(code):
+    return Lexer(code).tokenize()

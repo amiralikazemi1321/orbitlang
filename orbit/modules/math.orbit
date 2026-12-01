@@ -1,0 +1,296 @@
+
+# OrbitLang Mathematics Module
+# Pure OrbitLang implementation.
+
+# Constants
+pi = 3.141592653589793
+e = 2.718281828459045
+tau = 6.283185307179586
+
+# Internal helpers
+
+func _abs(x):
+    if x < 0:
+        return 0 - x
+    return x
+
+func _pow_integer(x, n):
+    result = 1
+    i = 0
+
+    while i < n:
+        result = result * x
+        i = i + 1
+
+    return result
+
+# Basic functions
+
+func fabs(x):
+    return _abs(x)
+
+func abs(x):
+    return _abs(x)
+
+func pow(x, y):
+    if y == int(y):
+        if y < 0:
+            return 1 / _pow_integer(x, 0 - y)
+        return _pow_integer(x, y)
+
+    return 0
+
+func sqrt(x):
+    if x < 0:
+        return 0
+
+    if x == 0:
+        return 0
+
+    guess = x
+
+    if x < 1:
+        guess = 1
+
+    i = 0
+
+    while i < 40:
+        guess = (guess + x / guess) / 2
+        i = i + 1
+
+    return guess
+
+# Rounding
+
+func floor(x):
+    result = int(x)
+
+    if x < result:
+        result = result - 1
+
+    return result
+
+func ceil(x):
+    result = int(x)
+
+    if x > result:
+        result = result + 1
+
+    return result
+
+func trunc(x):
+    return int(x)
+
+func round(x):
+    if x >= 0:
+        return floor(x + 0.5)
+
+    return ceil(x - 0.5)
+
+# Integer mathematics
+
+func factorial(n):
+    if n < 0:
+        return 0
+
+    result = 1
+    i = 2
+
+    while i <= n:
+        result = result * i
+        i = i + 1
+
+    return result
+
+func gcd(a, b):
+    a = int(_abs(a))
+    b = int(_abs(b))
+
+    while b != 0:
+        temporary = b
+        b = a % b
+        a = temporary
+
+    return a
+
+func lcm(a, b):
+    if a == 0 or b == 0:
+        return 0
+
+    return int(_abs((a / gcd(a, b)) * b))
+
+# Angle conversion
+
+func radians(degrees):
+    return degrees * pi / 180
+
+func degrees(radians):
+    return radians * 180 / pi
+
+# Trigonometric functions
+
+func sin(x):
+    while x > pi:
+        x = x - tau
+
+    while x < 0 - pi:
+        x = x + tau
+
+    term = x
+    result = x
+    n = 1
+
+    while n <= 12:
+        term = 0 - term * x * x / ((2 * n) * (2 * n + 1))
+        result = result + term
+        n = n + 1
+
+    return result
+
+func cos(x):
+    while x > pi:
+        x = x - tau
+
+    while x < 0 - pi:
+        x = x + tau
+
+    term = 1
+    result = 1
+    n = 1
+
+    while n <= 12:
+        term = 0 - term * x * x / ((2 * n - 1) * (2 * n))
+        result = result + term
+        n = n + 1
+
+    return result
+
+func tan(x):
+    return sin(x) / cos(x)
+
+# Inverse trigonometric functions
+
+func _atan_series(x):
+    term = x
+    result = x
+    sign = -1
+    n = 1
+
+    while n <= 35:
+        term = term * x * x
+        result = result + sign * term / (2 * n + 1)
+        sign = 0 - sign
+        n = n + 1
+
+    return result
+
+func atan(x):
+    if x < 0:
+        return 0 - atan(0 - x)
+
+    if x > 1:
+        return pi / 2 - atan(1 / x)
+
+    if x > 0.5:
+        return pi / 4 + _atan_series((x - 1) / (x + 1))
+
+    return _atan_series(x)
+
+func asin(x):
+    if x < -1:
+        return 0
+
+    if x > 1:
+        return 0
+
+    if x == 1:
+        return pi / 2
+
+    if x == -1:
+        return 0 - pi / 2
+
+    return atan(x / sqrt(1 - x * x))
+
+func acos(x):
+    return pi / 2 - asin(x)
+
+# Exponential functions
+
+func exp(x):
+    reduced = x
+    halves = 0
+
+    while reduced > 0.5:
+        reduced = reduced / 2
+        halves = halves + 1
+
+    while reduced < -0.5:
+        reduced = reduced / 2
+        halves = halves + 1
+
+    term = 1
+    result = 1
+    i = 1
+
+    while i <= 30:
+        term = term * reduced / i
+        result = result + term
+        i = i + 1
+
+    i = 0
+
+    while i < halves:
+        result = result * result
+        i = i + 1
+
+    return result
+
+# Logarithmic functions
+
+func log(x):
+    if x <= 0:
+        return 0
+
+    exponent = 0
+
+    while x >= 2:
+        x = x / 2
+        exponent = exponent + 1
+
+    while x < 1:
+        x = x * 2
+        exponent = exponent - 1
+
+    z = (x - 1) / (x + 1)
+    z_squared = z * z
+
+    term = z
+    result = z
+    n = 1
+
+    while n <= 40:
+        term = term * z_squared
+        result = result + term / (2 * n + 1)
+        n = n + 1
+
+    return 2 * result + exponent * 0.6931471805599453
+
+func log2(x):
+    if x <= 0:
+        return 0
+
+    return log(x) / 0.6931471805599453
+
+func log10(x):
+    if x <= 0:
+        return 0
+
+    return log(x) / 2.302585092994046
+
+# Additional functions
+
+func hypot(a, b):
+    return sqrt(a * a + b * b)
+
+func isqrt(n):
+    return floor(sqrt(n))

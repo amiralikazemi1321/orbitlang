@@ -1,5 +1,7 @@
+
 from pathlib import Path
 import time
+
 from orbit.ast import (
     Number,
     String,
@@ -29,6 +31,7 @@ from orbit.ast import (
     Use,
     MemberAccess,
 )
+
 from orbit.parser import parse_program
 
 
@@ -128,6 +131,7 @@ class Interpreter:
                     raise InterpreterError(
                         f"Invalid dictionary key: {index!r}"
                     ) from None
+
                 return
 
             if not isinstance(index, int) or isinstance(index, bool):
@@ -310,12 +314,17 @@ class Interpreter:
                     "Member access requires a module."
                 )
 
-            if expression.name not in module["functions"]:
-                raise InterpreterError(
-                    f"Module member '{expression.name}' not found."
-                )
+            name = expression.name
 
-            return module["functions"][expression.name]
+            if name in module["variables"]:
+                return module["variables"][name]
+
+            if name in module["functions"]:
+                return module["functions"][name]
+
+            raise InterpreterError(
+                f"Module member '{name}' not found."
+            )
 
         if isinstance(expression, ListLiteral):
             return [
@@ -406,7 +415,7 @@ class Interpreter:
         )
 
     # =========================================================
-    # Function calls
+    # User functions
     # =========================================================
 
     def call_user_function(self, function, arguments):
@@ -418,18 +427,24 @@ class Interpreter:
 
         try:
             self.run_block(function.body)
+
         except ReturnSignal as signal:
             return signal.value
+
         finally:
             self.variables = old_variables
 
         return None
 
+    # =========================================================
+    # Function calls
+    # =========================================================
+
     def evaluate_call(self, expression):
         callee = expression.callee
 
         # -----------------------------------------------------
-        # Normal function calls: function(...)
+        # Normal function calls
         # -----------------------------------------------------
 
         if isinstance(callee, Variable):
@@ -452,13 +467,17 @@ class Interpreter:
                 return self.call_user_function(function, arguments)
 
         # -----------------------------------------------------
-        # Module function calls: module.function(...)
+        # Module function calls
         # -----------------------------------------------------
 
         elif isinstance(callee, MemberAccess):
             module = self.evaluate(callee.object)
 
-            if not isinstance(module, dict) or "functions" not in module:
+            if (
+                not isinstance(module, dict)
+                or "functions" not in module
+                or "interpreter" not in module
+            ):
                 raise InterpreterError(
                     "Member access requires a module."
                 )
@@ -484,6 +503,7 @@ class Interpreter:
             ]
 
             module_interpreter = module["interpreter"]
+
             return module_interpreter.call_user_function(
                 function,
                 arguments,
@@ -491,6 +511,10 @@ class Interpreter:
 
         else:
             raise InterpreterError("Invalid function call.")
+
+        # -----------------------------------------------------
+        # Built-in function arguments
+        # -----------------------------------------------------
 
         arguments = [
             self.evaluate(argument)
@@ -802,6 +826,10 @@ class Interpreter:
 
     def is_truthy(self, value):
         return bool(value)
+
+    # =========================================================
+    # Module loading
+    # =========================================================
 
     def load_module(self, name):
         if name in self.modules:

@@ -1,3 +1,4 @@
+
 from orbit.ast import (
     Number,
     String,
@@ -645,7 +646,7 @@ class Parser:
         return self.parse_postfix()
 
     # =========================================================
-    # Postfix expressions: indexing
+    # Postfix expressions: calls, members, indexing
     # =========================================================
 
     def parse_postfix(self):
@@ -707,7 +708,6 @@ class Parser:
         if token.type == "LBRACE":
             return self.parse_dictionary()
 
-        # List literals
         if token.type == "LBRACKET":
             self.advance()
 
